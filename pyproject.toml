@@ -1,0 +1,22 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "scuds2"
+version = "0.1.0"
+description = "Standalone JAX SCMS (subspace-constrained mean shift) ridge finder for tidal streams"
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [{ name = "David Hendel", email = "davidahendel@gmail.com" }]
+dependencies = [
+    "jax>=0.4",
+    "numpy>=1.24",
+]
+
+[project.optional-dependencies]
+plot = ["matplotlib"]
+dev = ["pytest"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/scuds2"]

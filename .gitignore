@@ -1,0 +1,44 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+.installed.cfg
+*.egg
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Test / coverage
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.mypy_cache/
+.ruff_cache/
+
+# JAX / XLA caches
+.jax_cache/
+
+# Editors / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+
+# Claude Code per-user local settings (shared settings.json is tracked)
+.claude/settings.local.json
+
+# Third-party SCMS references live outside this tree (~/hobby/refs/).
+# If you re-clone one in here, don't commit it:
+/EuDirSCMS/
+/dredge/
+/scuds/
+/crispy/
