@@ -21,12 +21,12 @@ def from_scfgpu_snap(path, bound_only=True, subsample=None, seed=0,
 
     path: path to a ``snap_*.npz``.
     bound_only: keep only gravitationally-bound particles (``bound`` mask).
-    subsample: if set and < N, use a random subset of this many data points
-        (snaps are ~1e6 particles; a ~5e4 subsample estimates the density
-        cheaply and the ridge is robust to it).
+    subsample: if set and < N, use a random subset of this many data points. Usually
+        unnecessary now — ``StreamRidge``'s ``grid_cell="auto"`` bins large snapshots
+        to super-particles (the hybrid), which is the principled large-N path.
     seed: RNG seed for the subsample draw.
-    h, f_h, d: forwarded to ``StreamRidge``.
-    Extra kwargs are ignored (forward-compat with schema additions).
+    h, f_h, d, and any extra kwargs (e.g. ``grid_cell``, ``kernel``) forward to
+        ``StreamRidge``.
 
     Uses the projected x-y plane (``pos[:, :2]``) per the D=2 decision in
     CLAUDE.md / PLAN.md.
@@ -44,4 +44,4 @@ def from_scfgpu_snap(path, bound_only=True, subsample=None, seed=0,
         pos = pos[idx]
         mass = mass[idx]
     xy = pos[:, :2]
-    return StreamRidge(pos=xy, mass=mass, h=h, f_h=f_h, d=d)
+    return StreamRidge(pos=xy, mass=mass, h=h, f_h=f_h, d=d, **kwargs)

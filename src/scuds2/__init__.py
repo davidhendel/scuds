@@ -6,9 +6,16 @@ static analysis of the reference implementations this was ported from.
 
 from .bandwidth import resolve_bandwidth, silverman
 from .compat import LegacyRidge, do_meanshift
+from .grid import bin_to_super_particles
 from .io import from_scfgpu_snap
 from .kde import PointKDE, kde_terms
-from .morphology import gen_test_set, get_stats_orth
+from .morphology import (
+    gen_test_set,
+    geom_sigma_mu,
+    get_stats_orth,
+    mu_geometry_sensitivities,
+    mu_sigma_box,
+)
 from .scms import (
     RidgeResult,
     StreamRidge,
@@ -29,8 +36,12 @@ __all__ = [
     "filter_ridge",
     "gen_test_set",
     "get_stats_orth",
+    "mu_sigma_box",
+    "mu_geometry_sensitivities",
+    "geom_sigma_mu",
     "silverman",
     "resolve_bandwidth",
+    "bin_to_super_particles",
     "from_scfgpu_snap",
     "do_meanshift",
     "LegacyRidge",

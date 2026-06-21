@@ -43,7 +43,7 @@ def _elongation(a):
     return float(ev.min() / ev.max())
 
 
-def run_e2e(snap, n_data=50000, n_seeds=1500, seed_batch=256, seed=0):
+def run_e2e(snap, n_data=50000, n_seeds=1500, seed=0):
     d = np.load(snap)
     unbound = ~d["bound"].astype(bool)
     xy = d["pos"][:, :2][unbound]
@@ -58,7 +58,7 @@ def run_e2e(snap, n_data=50000, n_seeds=1500, seed_batch=256, seed=0):
     seeds = data[seed_idx]
 
     t0 = time.time()
-    res = sr.fit(seeds=seeds, tol=1e-4, max_iter=500, seed_batch=seed_batch)
+    res = sr.fit(seeds=seeds, tol=1e-4, max_iter=500)
     res.coords.block_until_ready()
     dt = time.time() - t0
 
