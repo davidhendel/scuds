@@ -5,7 +5,18 @@ analysis of the three reference implementations (Eu/DirSCMS, dredge,
 scuds). This document is the forward plan: how SCUDS2 gets built, in what
 order, and what the architectural commitments are.
 
-**Status**: planning. Phase 1 (parity sprint) not started.
+**Documentation map**: [methods_comparison.md](docs/methods_comparison.md) (scuds2 vs
+the four references — log-density, the `g gᵀ` Hessian, super-particles/image), 
+[exploration_log.md](docs/exploration_log.md) (everything we tried + verdicts),
+[figures.md](docs/figures.md) (figure index), [asymmetry_morphology.md](docs/asymmetry_morphology.md)
+(the μ metric + uncertainty). Performance findings are in §4.9 / §4.13 below.
+
+**Status**: Phase 1 parity gate green; GPU + elementwise kernel + super-particle grid
+landed (full-1M fit ~1.5 s). The **hybrid is the default model**: `StreamRidge` bins
+large N to super-particles (`grid_cell="auto"`) for ridge-finding and measures μ on full
+data (`fit(morphology="full")`); raw-data SCMS via `grid_cell=None`. Entry points:
+`StreamRidge(pos, mass)`, `StreamRidge.from_image(image, cell)`, `io.from_scfgpu_snap`.
+The old `seed_batch` chunking is removed (elementwise kernel + grid made it obsolete).
 
 ---
 
@@ -394,7 +405,63 @@ of this.
 Not a feature — a scaling optimization for the KDE backend (hook 2.4). v1
 computes every seed against all `N` data points; the `f_h` mask only *zeroes*
 far contributions with `jnp.where`, it does not *skip* the work, so cost stays
-`O(T·M·N·D)`. CRISPy and dredge both avoid this (see
+`O(T·M·N·D)`.
+
+> **Validated win — elementwise kernel (kde_kernel_lab.py, 2026-06-20).** Before
+> the spatial index, a *free* fix: the current `_kde_terms_gaussian` builds the
+> Hessian with `einsum("n,ni,nj->ij") + outer + eye`, which vmapped over M seeds
+> materialises an `(M,N,D)` block (the reason `seed_batch` exists). Re-expressed
+> as fused `(N,)`-reductions for D=2 (3 explicit `sum(k_h4·d_i·d_j)`, no
+> einsum/outer/eye — the scfgpu "blockred"/unrolled pattern,
+> `scfgpu/.../forces.py:757`), XLA fully fuses it: **f64 parity at machine eps**
+> (≤2.7e-15 vs the einsum form), **~12× faster** (26.6→2.2 ms at N=2e5,M=2e3), and
+> **~90× less peak memory** (6.46→0.07 GB, *flat in N*). At full N=1e6,M=2e3 the
+> einsum form OOMs (15.6 GB) while elementwise runs in 12.6 ms at 0.07 GB — so
+> **`seed_batch` is no longer needed for memory**. Fold into `kde.py` behind the
+> x64 `test_parity` gate (keep einsum as the general-D fallback; the port is D=2).
+> Complementary to the binning below (this cuts intermediate *traffic*; binning
+> cuts *FLOPs* `O(N)→O(ρ)`). Same treatment applies to the biweight path's einsum
+> and the diagnostics/morphology/geometry passes.
+
+> **Verdict — the spatial index LOSES on the GPU (spatial_kde_lab.py, 2026-06-20).**
+> Benchmarked dense-fused vs a best-case neighbour gather (precomputed cKDTree ball
+> lists, no grid overhead). At production `f_h=5, h=11`: ρ≈4.2e4 (20% of N, so
+> `N/ρ`≈4.8× only — ρ∝N, so this ratio is ~constant in N), and **gather is 5.6×
+> SLOWER** (23 ms vs 4 ms) with no memory win — the scattered/uncoalesced `data[idx]`
+> reads cost more than the ~5× FLOPs saved, vs the dense kernel's fused coalesced
+> stream. Gather only reaches parity-of-speed at `f_h≤3` and edges ahead (1.18×) only
+> at `f_h=2`, which *truncates the Gaussian at 2σ* (a different, less accurate KDE).
+> And the cKDTree query is a 2.7 s **host** cost that *recurs every iteration* for the
+> moving SCMS query. So: **§4.9 spatial binning is a CPU-only idea (it's why helit's
+> KD-tree wins on one CPU thread); on GPU keep the dense elementwise kernel.** The
+> KD-tree morphology boxes (§4.11, *fixed* queries — one gather, not per-iter) remain
+> a separate, still-valid micro-opt.
+
+> **But bin-to-super-particles WINS on the GPU (spatial_kde_lab.py --scan, 2026-06-20).**
+> Distinguish *gather* (cell-list, exact, per-iter neighbour query — loses above) from
+> *reduce* (bin particles to weighted super-particles, then the **dense** fused kernel
+> over the far-fewer cells — CRISPy's "image → weighted points", §4.3). The reduce form
+> keeps the GPU-friendly dense kernel and just shrinks N. Measured (cell = h/3,
+> mass-weighted centroid): occupied cells **saturate** (50k→976k particles ⇒ only
+> 8.8k→26k cells), so grid kernel time is ~constant (~1.3 ms) while dense grows
+> linearly — **8.3× faster at N=1e6 and the gap widens with N**. Binning is a 0.8 s
+> *one-time* host preprocess (data is static), amortised over all iters/seeds — not the
+> per-iter cost that sank the gather. Accuracy: the ridge **normal shifts <0.1° median**
+> (p95 <1°) — negligible. **This is the right way to scale to large N**: an opt-in
+> approximate accelerator (the exact full-data path stays for the parity gate). Knob is
+> the cell size (smaller = more accurate, more cells); h/3 is a good default.
+> **Implemented**: `grid.bin_to_super_particles` + `StreamRidge(grid_cell=...)`
+> (default `None` = exact). End-to-end on full N=976k, 3000 seeds: fit **62.1 s →
+> 0.65 s (~95×)** + 0.8 s one-time bin, *more* converged (1899 vs 1879), ridge normal
+> preserved to <0.1°. Grid time is overhead-bound below ~50k cells, so cell size is a
+> pure accuracy choice (`spatial_kde_lab.py --scan-cell`). Tests: `tests/test_grid.py`.
+> **μ must stay on full data** (`mu_grid_test.py`): the published μ is an *unweighted
+> count* statistic, so naive grid-μ is broken (corr 0.035 vs full); mass-weighted
+> grid-μ is only a noisy proxy (corr 0.82, per-point scatter 0.042 — global μ_S median
+> ok at 0.43 vs 0.42, but the per-point map smears). Production pattern: **ridge-find
+> on the grid, measure μ on full data** (cKDTree boxes, as the scripts do).
+
+CRISPy and dredge both avoid this (see
 [COMPARISON.md §3.1](COMPARISON.md#31-parallelization--complexity) for the full
 parallelization/complexity comparison):
 
@@ -484,6 +551,53 @@ individual-merger properties the thesis wants (stream length & width, shell
 opening angle) in place of a single global `μ_S`. The opening angle is also the
 observable the §4.8 caustic framing predicts (the A₃-cusp umbrella subtense), so
 this is where classifier output meets a physical prediction.
+
+### 4.13 Performance: profiling findings, convergence & JIT  *(profiled 2026-06-20, GPU)*
+
+Profiled with `scripts/profile_scms.py` on the RTX 3090 (GPU setup in the
+`gpu-sandbox-access` memory; needs `LD_LIBRARY_PATH=/usr/lib/wsl/lib`). Config
+`N=1e5, M=2e3, h=11`:
+
+- **The SCMS loop is 93% of run time** (7.35 s of 7.9 s); diagnostics 16 ms,
+  morphology 79 ms, one-time compile ~9.6 s.
+- **A step is ~100% KDE reduction**; the per-seed `eigh` (2×2) + projection is
+  effectively free. Cost = `iters × M × O(N)` — iteration count and `N` are the
+  only levers (confirms §4.9; the eigh is not worth optimizing).
+- **Convergence is slow but the ridge position stabilizes early.** Only 21% of
+  seeds meet `tol=1e-4` by iter 50, 90% only by iter 378 — yet the median ridge
+  point is within **0.007 kpc** of its final position by **iter 100** (h=11). The
+  last ~280 iters refine `proj_grad` 1e-3→1e-4 while moving points <0.01 kpc.
+
+Two position-safe accelerations (measured; multiplicative with the GPU and §4.9):
+
+1. **Looser `tol` (rtol) — ADOPTED.** `fit()`'s default is now `tol=1e-3` (was 1e-5):
+   reaches 90% at iter 221 vs 378 (~1.7×, and more vs the old 1e-5 default) with the
+   ridge position already stable to <0.01·h. Tighten (e.g. 1e-5) only for a
+   hard-converged ridge. *(Over-relaxation below was declined — overshoot risk.)*
+2. **Over-relaxation of the SCMS step — NOTED, NOT adopted.** Scaling the update
+   `x += α·proj·ms` with α≈2 (vs 1) reaches 90% at iter 217 (tol=1e-4), or **111**
+   combined with tol=1e-3 — **~3.4× fewer iterations** vs baseline — and converges
+   *more* seeds (93.8% vs 90.1%) to the same fixed point. Held back: α>1 is an
+   overshoot risk needing cross-snapshot validation, and the parity baseline
+   (EuDirSCMS) is implicitly α=1, so any knob must default to α=1. Revisit if the
+   rtol cut alone is insufficient.
+
+**JIT / batching efficiency (existing path, no algorithm change):**
+
+- **Persistent compilation cache.** The ~9.6 s compile is paid *per process*, so
+  every separate `python script.py` invocation eats it (a "short" 17 s run is 9.6 s
+  compile + 7.9 s work). Enable `jax_compilation_cache_dir` (env
+  `JAX_COMPILATION_CACHE_DIR`) → compiled once to disk, reused across runs until the
+  code/shape changes. Highest QoL for the iterative workflow.
+- **Pad the ragged final seed-batch.** `fit()` chunks seeds by `seed_batch`; the
+  last chunk's different leading dim forces a second `_fit_loop` compile (~9.6 s
+  measured). Pad the tail to `seed_batch` (mask dummies) → one compile per fit.
+- **JIT the post-loop vmaps.** `_fit_batch`'s diagnostics / morphology / geometry
+  vmaps are *not* wrapped in `jax.jit`, so they dispatch op-by-op (no XLA fusion).
+  Wrapping each in `jit` fuses them; pairs with batch-padding to keep one shape.
+- **Bigger `seed_batch` on GPU.** 256 is conservative for 24 GB; larger batches cut
+  the Python-loop count and the number of un-fused post-loop dispatches and raise
+  occupancy. Auto-size to a memory budget (`seed_batch ≈ budget/(N·D·k)`).
 
 ---
 
