@@ -8,7 +8,7 @@ comparable. Metrics + significance live in ``asymmetry_metrics``; the data layer
 
 Cross-section source:
   --source radial : 1-D radial profiles across the N(r) caustics (default).
-  --source scms   : *real* scuds2 SCMS ridge points; the perpendicular profile is
+  --source scms   : *real* scuds SCMS ridge points; the perpendicular profile is
                     cut with the ridge-normal eigenvector (morphology.gen_test_set).
 Swap the sim with --sim /path/to/snaps (or the SCUDS_SIM env var).
 

@@ -7,7 +7,7 @@ A durable "look back" catalogue. **Bold** = the headline figure for a finding.
 
 | Figure | Shows |
 |---|---|
-| **`findings_performance.png`** | 6-panel summary: the perf arc (CPU→GPU→elementwise→grid), elementwise-vs-einsum (12×/90×), N-scan (grid ~const in N), cell-size accuracy knob, spatial-gather-loses, helit-vs-scuds2 (54×). |
+| **`findings_performance.png`** | 6-panel summary: the perf arc (CPU→GPU→elementwise→grid), elementwise-vs-einsum (12×/90×), N-scan (grid ~const in N), cell-size accuracy knob, spatial-gather-loses, helit-vs-scuds (54×). |
 | **`findings_mu_full_vs_grid.png`** | μ on super-particles vs full data: naive grid-μ uncorrelated (0.035), mass-weighted a noisy proxy (0.82) → measure μ on full data. |
 
 ## Shell detection  (`asymmetry_uncertainty.py --fig …`)
@@ -36,7 +36,7 @@ A durable "look back" catalogue. **Bold** = the headline figure for a finding.
 
 | Figure | Shows |
 |---|---|
-| `parity_overlay.png` | scuds2 JAX ridge vs the EuDirSCMS reference (parity). |
+| `parity_overlay.png` | scuds JAX ridge vs the EuDirSCMS reference (parity). |
 | `e2e_ridge.png`, `e2e_quality.png` | end-to-end ridge, coloured by `ridge_quality`. |
 
 ## Regenerating

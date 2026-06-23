@@ -1,6 +1,6 @@
 # SCMS implementations: comparison and porting plan for `scfgpu`
 
-**TL;DR — port from `EuDirSCMS/SCMS_fun.py::SCMS_Log_KDE` (and the weighted variant in `WeightedDirSCMS/SCMS_fun.py::SCMS_Log_KDE`).** It is the only implementation that is (a) D-dimensional, (b) supports arbitrary ridge dimensionality `d` (you want `d=1` for stream backbones in 3-D), (c) has a clean, fully vectorised numpy core that maps almost line-for-line to JAX, and (d) has an explicit weighted-KDE branch needed for the `mass` array in scfgpu snapshots. `dredge` is hard-wired to 2-D geospatial data, slow (Python per-point loop, sklearn ball-tree KDE), and unweighted — but algorithmically correct (`local_inv_cov` computes `−H_log p` in Ozertem–Erdogmus' "local inverse covariance" framing and picks the right eigenvector). `scuds`/helit is 2-D-only as patched and is the legacy stack the user wants to retire.
+**TL;DR — port from `EuDirSCMS/SCMS_fun.py::SCMS_Log_KDE` (and the weighted variant in `WeightedDirSCMS/SCMS_fun.py::SCMS_Log_KDE`).** It is the only implementation that is (a) D-dimensional, (b) supports arbitrary ridge dimensionality `d` (you want `d=1` for stream backbones in 3-D), (c) has a clean, fully vectorised numpy core that maps almost line-for-line to JAX, and (d) has an explicit weighted-KDE branch needed for the `mass` array in scfgpu snapshots. `dredge` is hard-wired to 2-D geospatial data, slow (Python per-point loop, sklearn ball-tree KDE), and unweighted — but algorithmically correct (`local_inv_cov` computes `−H_log p` in Ozertem–Erdogmus' "local inverse covariance" framing and picks the right eigenvector). SCUDS2019 (the patched `helit` stack at `refs/scuds`) is 2-D-only as patched and is the legacy stack the user wants to retire.
 
 No cross-comparison/benchmark script exists in any of the three repos — `mspy_example.py`, `example_case.ipynb`, `Earthquake_Ridges_Fast.py`, `Eu_Dir_Ridges.py` are independent feature demos.
 
@@ -12,7 +12,7 @@ No cross-comparison/benchmark script exists in any of the three repos — `mspy_
 
 **`dredge/`** — Ben Moews' single-file library (`dredge/dredge.py`, ~640 lines, one public function `filaments(coordinates, neighbors=10, bandwidth=None, convergence=0.005, percentage=None, metric='haversine'|'euclidean')`). Built explicitly for 2-D lat/lon data; `coordinates` must be `(N,2)` (`dredge.py:604` asserts `coordinates.shape[1] == 2`). KDE done by `sklearn.neighbors.KernelDensity` with a ball-tree; bandwidth defaults to mean k-NN distance (`dredge.py:172`). The mesh is a 2-D uniform random sample bounded by the data extent (`mesh_generation`), thresholded by an RMS density cut (`threshold_function`). Hot loop is `update_function` + `local_inv_cov` (`dredge.py:405-553`). Always projects onto a 1-D ridge — the "cut" is hard-coded to drop only the principal eigenvector (`dredge.py:451`). Dependencies: NumPy, SciPy, scikit-learn.
 
-**`scuds/`** — the user's older stack: `mspy.py` is a thin Python wrapper around the C extension `ms` from Tom Haines' `helit` library, with `ms_c.c` patched locally to emit eigenvectors/eigenvalues alongside the converged ridge points. The hot loop is **entirely in C** (`manifold()` lives in helit's `manifold.c`, called from `ms_c.c:2013`, `2090`, `2177`); `mspy.py` only collects results and computes downstream stream-morphology statistics (Fourier asymmetry, etc., `mspy.py:236-495`). API: `gen_ms.do_meanshift(scale=..., n_points=...)` then `data.rpx, data.rpy, data.seigvec, data.leigvec`. Has a real KD-tree spatial accelerator (helit's `KDTreeType`, `ms_c.c:27`) and multiple kernels (uniform default, gaussian, etc.). **Hard-wired 2-D only after the user's `ms_c.c` patch** (the patch returns `eigen_vec[i*2+0], eigen_vec[i*2+1]`, `ms_c.c:2099-2100`); the upstream helit was n-D. Heavy dependency tail: helit (compiled C), astropy, transforms3d.
+**SCUDS2019** (`refs/scuds/`) — the user's older stack: `mspy.py` is a thin Python wrapper around the C extension `ms` from Tom Haines' `helit` library, with `ms_c.c` patched locally to emit eigenvectors/eigenvalues alongside the converged ridge points. The hot loop is **entirely in C** (`manifold()` lives in helit's `manifold.c`, called from `ms_c.c:2013`, `2090`, `2177`); `mspy.py` only collects results and computes downstream stream-morphology statistics (Fourier asymmetry, etc., `mspy.py:236-495`). API: `gen_ms.do_meanshift(scale=..., n_points=...)` then `data.rpx, data.rpy, data.seigvec, data.leigvec`. Has a real KD-tree spatial accelerator (helit's `KDTreeType`, `ms_c.c:27`) and multiple kernels (uniform default, gaussian, etc.). **Hard-wired 2-D only after the user's `ms_c.c` patch** (the patch returns `eigen_vec[i*2+0], eigen_vec[i*2+1]`, `ms_c.c:2099-2100`); the upstream helit was n-D. Heavy dependency tail: helit (compiled C), astropy, transforms3d.
 
 **`crispy/`** — Mike Chen's CRISPy (https://github.com/mcyc/crispy), cloned 2026-05-16, ~3,200 LOC across `scms.py` (793, core), `grid_ridge.py` (732, output gridding), `image_ridge_find.py` (404, image input), and a `pruning/` subpackage (~2200, vendored FilFinder). Pure NumPy + `joblib` for CPU parallelism (no GPU). Public API: `scms.find_ridge(X, G, D, h, d, weights=None, converge_frac=99, f_h=5, ...)`. Uses the **local-inverse-covariance framing** (`Sigmainv = -Hess/pj + g·gᵀ/pj²`, `scms.py:539`) like dredge, takes the largest eigenvalues of `Sigmainv` (`scms.py:548`). Several **production-validated defaults worth borrowing** for the JAX port: `f_h=5` distance cutoff in place of a KD-tree (`scms.py:217`), percentile-based outer-stop `converge_frac=99` (`scms.py:117`), scale-invariant convergence error `||V_⊥ᵀ g||/||g||` (`scms.py:555`). Image input is a trivial pixel-above-threshold → weighted-point adapter (`image_ridge_find.image2data`); not FFT-convolution-based. Skeletonization in `pruning/` is essentially FilFinder re-vendored — `pruning/_filfinder_length.py` is verbatim-adapted code. Active as of Jan 2025.
 
@@ -20,7 +20,7 @@ No cross-comparison/benchmark script exists in any of the three repos — `mspy_
 
 ## 2. Side-by-side
 
-| feature | `EuDirSCMS` (Eu/`SCMS_fun.py`) | `EuDirSCMS` (Dir/`DirSCMS_fun.py`) | `EuDirSCMS/WeightedDirSCMS/SCMS_fun.py` | `dredge` | `scuds` (`mspy.py` + `ms_c.c`) |
+| feature | `EuDirSCMS` (Eu/`SCMS_fun.py`) | `EuDirSCMS` (Dir/`DirSCMS_fun.py`) | `EuDirSCMS/WeightedDirSCMS/SCMS_fun.py` | `dredge` | SCUDS2019 (`mspy.py` + `ms_c.c`) |
 |---|---|---|---|---|---|
 | KDE kernel | Gaussian | von-Mises (sphere) | Gaussian, weighted | Gaussian, sklearn `KernelDensity` | uniform default; gaussian, epanechnikov etc. via `set_kernel()` |
 | dimensionality | any D | sphere `Ω_{q}` ⊂ ℝ^{q+1} | any D | **2-D only** (asserted) | **2-D only** as patched |
@@ -48,7 +48,7 @@ In all three the inner kernel is the same SCMS step at each mesh point `x` of sh
 
 - **`EuDirSCMS`**: hot loop is `SCMS_Log_KDE` lines 268-301 in `SCMS_fun.py`. The arrays in play per iteration are `(x_pts - data) ∈ (n,D)`, kernel weights `(n,)`, `Hess (D,D)`, `V_d (D, D-d)`. The outer `for t`/inner `for i in mesh` loop is the obvious target for `jax.vmap` over the `m` mesh axis with everything inside a `jax.lax.fori_loop` over iterations.
 - **`dredge`**: hot loop is `update_function` and `local_inv_cov` in `dredge.py:405-553`, called from a Python `for i in range(ridges.shape[0])` loop in `filaments` (`dredge.py:200`). Same arithmetic per point, but written so each call recomputes `gaussian_kernel(squared_distance, bandwidth)` three separate times (`dredge.py:438, 524, 535`) — reasonable to fold/fix in a port.
-- **`scuds`**: hot loop is helit's `manifold()` in C, dispatched per mesh point from `MeanShift_manifolds_py` (`ms_c.c:2078-2102`). The KD-tree restricts the per-iteration sum to data points within range of the kernel — that's the only algorithmic win over the pure-numpy pair.
+- **SCUDS2019**: hot loop is helit's `manifold()` in C, dispatched per mesh point from `MeanShift_manifolds_py` (`ms_c.c:2078-2102`). The KD-tree restricts the per-iteration sum to data points within range of the kernel — that's the only algorithmic win over the pure-numpy pair.
 - **`crispy`**: hot loop is `shift_walkers` in `scms.py:446-557` (vectorised numpy with scatter-add via `np.add.at` to accumulate masked contributions), chunked across CPUs via `joblib.Parallel`. The `f_h=5` mask + scatter-add achieves what the KD-tree does in scuds (skip far-away points) without a tree — directly portable to JAX as `jnp.where(sq < (f_h*h)**2, k, 0.0)`.
 
 ### 3.1 Parallelization & complexity (measured + analyzed 2026-05-19)
@@ -64,7 +64,7 @@ implementations differ in (a) the constant factor, (b) spatial pruning of `N`,
 | **EuDirSCMS** | `O(M·N·D)`, ~4× const (recomputes `exp` 4×/walker) | none | converged walkers skipped (`conv_sign`, Python `for i`) | **single core** | `O(M·N·D)` |
 | **dredge** | `O(M·logN)` queries + big KDE-eval const, kernel recomputed 3× | **ball-tree** (2-D haversine only) | none | single core (sklearn query) | `O(M·logN·…)` |
 | **CRISPy** | `O(M·N)` distance build, then `O(M_t·N'_t·D)` kernel/Hess | **f_h data filter**: drop points >`f_h·h` from *all* active walkers → `N'≤N`; full `M×N` dist built first to decide | **yes** — only walkers with `err>eps` (`itermask`, `scms.py:121`) | **multi-core CPU** — `joblib.Parallel(n_jobs=ncpu)` chunks *walkers* (`scms.py:439`), data shared | `≈ O(M_t·N'_t·D / ncpu)` |
-| **scuds2 (JAX)** | `O(M·N·D)`, single fused `exp` (~4× better const) | none yet (`where`-mask zeroes far points but still computes all `N`) | none (static shapes; converged seeds computed-then-frozen) | **GPU SIMT** — `M×N` products across thousands of lanes; `seed_batch` tiles `M` for memory | `≈ O(M·N·D / P)`, `P≈10³–10⁴` |
+| **scuds (JAX)** | `O(M·N·D)`, single fused `exp` (~4× better const) | none yet (`where`-mask zeroes far points but still computes all `N`) | none (static shapes; converged seeds computed-then-frozen) | **GPU SIMT** — `M×N` products across thousands of lanes; `seed_batch` tiles `M` for memory | `≈ O(M·N·D / P)`, `P≈10³–10⁴` |
 
 **Measured (single-core fact).** EuDirSCMS at `N=5e4, M=150, T=20`: `cpu/wall ≈
 1.08`, and runtime is identical with `OPENBLAS_NUM_THREADS` = 1, 8, or 32
@@ -75,12 +75,12 @@ OpenBLAS runs on ~1 thread. So it cannot use more cores without code changes
 
 **Takeaways.** EuDirSCMS is the single-core baseline. CRISPy is the fast CPU
 option — it prunes `N` (spatial filter), prunes `M` (active set), *and*
-parallelizes walkers over cores. scuds2 trades CRISPy's algorithmic pruning for
+parallelizes walkers over cores. scuds trades CRISPy's algorithmic pruning for
 raw GPU width: identical `O(M·N·D)` work but `P≈10³–10⁴` wide. Benchmark
-(`scripts/benchmark.py`, `f_h=inf`, exact): scuds2 over the EuDirSCMS reference
+(`scripts/benchmark.py`, `f_h=inf`, exact): scuds over the EuDirSCMS reference
 at `N=5e4, M=150` is **~35× (f64 GPU, precision-matched)** and **~350× (f32 GPU,
 deployment mode)**. A CRISPy-style multi-core EuDirSCMS would land near the
-f64-GPU figure (`~ncpu×`), still short of f32-GPU. The residual scuds2-vs-CRISPy
+f64-GPU figure (`~ncpu×`), still short of f32-GPU. The residual scuds-vs-CRISPy
 gap is *algorithmic* — CRISPy's `N' << N` on localized streams, which raw GPU
 width doesn't replicate. Closing it is the spatial-binning plan in **PLAN.md §4.9**.
 
@@ -152,7 +152,7 @@ Algorithmic improvements over a literal port (worth doing while you're already r
 
 ---
 
-## 6. Migration off the `scuds` C core
+## 6. Migration off the SCUDS2019 (helit) C core
 
 What the C actually does that `mspy.py` doesn't:
 
@@ -171,13 +171,13 @@ So: the C buys a KD-tree and a small handful of kernels. On GPU at the 1e4–1e5
 
 ## File-pointer quick index
 
-- Recommended port target: `/home/david/hobby/scuds2/EuDirSCMS/WeightedDirSCMS/SCMS_fun.py` (lines 237-343, function `SCMS_Log_KDE`).
-- Unweighted equivalent: `/home/david/hobby/scuds2/EuDirSCMS/SCMS_fun.py` (lines 211-307).
-- Mode-deduplication helper: `/home/david/hobby/scuds2/EuDirSCMS/Utility_fun.py` (lines 276-311, `Unique_Modes`).
-- Example call patterns to mirror: `/home/david/hobby/scuds2/EuDirSCMS/Eu_Dir_Ridges.py:28-29`, `/home/david/hobby/scuds2/EuDirSCMS/Earthquake_Ridges_Fast.py:73-77`.
-- Ignore for the JAX port: `/home/david/hobby/scuds2/dredge/dredge/dredge.py`. 2-D only, unweighted, Python per-point loop. Note: the `local_inv_cov` arithmetic *is* correct — it computes `−H_log p` (sign-flipped log-Hessian) and the `[:, 1:]` cut on `eigen_vectors` picks the most-negative log-Hess eigenvalue, equivalent to EuDirSCMS' `argsort(w)[:D-d]`. Earlier draft of this doc called it buggy; that was wrong (re-derived 2026-05-16).
-- Production-default reference: `/home/david/hobby/scuds2/crispy/crispy/scms.py`. Borrow the `f_h=5` mask cutoff (line 217), `converge_frac=99` percentile outer stop (line 117), and scale-invariant `||V_⊥ᵀ g||/||g||` convergence error (line 555). Skeletonization in `/home/david/hobby/scuds2/crispy/crispy/pruning/Skeleton.py` is the wiring example for FilFinder-based length analysis.
-- Retire: `/home/david/hobby/scuds2/scuds/ms_c.c` and the helit dependency, once the JAX port handles 3-D and per-particle weights (which the patched C does not).
+- Recommended port target: `/home/david/hobby/scuds/EuDirSCMS/WeightedDirSCMS/SCMS_fun.py` (lines 237-343, function `SCMS_Log_KDE`).
+- Unweighted equivalent: `/home/david/hobby/scuds/EuDirSCMS/SCMS_fun.py` (lines 211-307).
+- Mode-deduplication helper: `/home/david/hobby/scuds/EuDirSCMS/Utility_fun.py` (lines 276-311, `Unique_Modes`).
+- Example call patterns to mirror: `/home/david/hobby/scuds/EuDirSCMS/Eu_Dir_Ridges.py:28-29`, `/home/david/hobby/scuds/EuDirSCMS/Earthquake_Ridges_Fast.py:73-77`.
+- Ignore for the JAX port: `/home/david/hobby/scuds/dredge/dredge/dredge.py`. 2-D only, unweighted, Python per-point loop. Note: the `local_inv_cov` arithmetic *is* correct — it computes `−H_log p` (sign-flipped log-Hessian) and the `[:, 1:]` cut on `eigen_vectors` picks the most-negative log-Hess eigenvalue, equivalent to EuDirSCMS' `argsort(w)[:D-d]`. Earlier draft of this doc called it buggy; that was wrong (re-derived 2026-05-16).
+- Production-default reference: `/home/david/hobby/scuds/crispy/crispy/scms.py`. Borrow the `f_h=5` mask cutoff (line 217), `converge_frac=99` percentile outer stop (line 117), and scale-invariant `||V_⊥ᵀ g||/||g||` convergence error (line 555). Skeletonization in `/home/david/hobby/scuds/crispy/crispy/pruning/Skeleton.py` is the wiring example for FilFinder-based length analysis.
+- Retire: `/home/david/hobby/scuds/scuds/ms_c.c` and the helit dependency, once the JAX port handles 3-D and per-particle weights (which the patched C does not).
 
 ---
 

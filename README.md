@@ -1,4 +1,4 @@
-# scuds2
+# scuds
 
 A standalone [JAX](https://github.com/google/jax) implementation of **SCMS**
 (subspace-constrained mean shift) for finding the density ridge — the 1-D
@@ -21,7 +21,7 @@ pip install -e ".[plot,dev]"  # + matplotlib (scripts) + pytest (tests)
 
 ```python
 import numpy as np
-from scuds2 import StreamRidge
+from scuds import StreamRidge
 
 pos = ...                          # (N, 2) sample positions
 sr = StreamRidge(pos=pos, mass=None)   # Silverman bandwidth, CRISPy f_h=5 mask
@@ -33,7 +33,7 @@ Or build directly from an [`scfgpu`](https://github.com/davidhendel/scfgpu)
 snapshot:
 
 ```python
-from scuds2 import from_scfgpu_snap
+from scuds import from_scfgpu_snap
 
 sr = from_scfgpu_snap("runs/.../snaps/snap_0100.npz", bound_only=True)
 res = sr.fit()
@@ -77,28 +77,28 @@ preserved unchanged at:
 - tag **`v2019-paper`** — the paper version, and
 - branch **`legacy`** — the final Python-3 state of the old stack.
 
-The Python package is named **`scuds2`** (all code does `import scuds2`); only
+The Python package is named **`scuds`** (all code does `import scuds`); only
 the repository/remote is reused.
 
 ## Migrating from old SCUDS
 
 The old ridge finder ran through `mspy.gen_ms.do_meanshift` and read the ridge
-off attributes on that object. [`scuds2.compat`](src/scuds2/compat.py) provides
+off attributes on that object. [`scuds.compat`](src/scuds/compat.py) provides
 a drop-in `do_meanshift(x, y, ...)` that returns a `LegacyRidge` exposing those
 same attributes on top of a `StreamRidge` fit:
 
 ```python
-from scuds2 import do_meanshift
+from scuds import do_meanshift
 
 lr = do_meanshift(x, y, scale=0.5, n_points=100)   # scale = 1 / bandwidth
 lr.rpx, lr.rpy        # ridge coordinates
-lr.result             # the full scuds2 RidgeResult for new code
+lr.result             # the full scuds RidgeResult for new code
 ```
 
-scuds2 eigenpairs are **ascending**, so index 0 is the ridge-*normal* direction.
+scuds eigenpairs are **ascending**, so index 0 is the ridge-*normal* direction.
 The legacy attributes map onto a `RidgeResult` as:
 
-| legacy attr | scuds2 source | meaning |
+| legacy attr | scuds source | meaning |
 |---|---|---|
 | `rpx`, `rpy` | `coords[:, 0]`, `coords[:, 1]` | ridge position |
 | `seigval` | `eigvals[:, 0]` | normal curvature |
@@ -109,5 +109,5 @@ The legacy attributes map onto a `RidgeResult` as:
 Notes: `scale` is the legacy *inverse* smoothing length (`h = 1/scale`, unless
 `h` is passed explicitly); `bound_only=True` keeps only `tub > 0` rows (pass
 `tub`); `do_modes=True` also returns KDE modes (`LegacyRidge.modepoints`); the
-old `kernel`/`spatial` knobs are accepted and ignored (scuds2 is a Gaussian KDE
+old `kernel`/`spatial` knobs are accepted and ignored (scuds is a Gaussian KDE
 with an `f_h` distance mask).

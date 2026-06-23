@@ -5,7 +5,7 @@ import pytest
 import jax
 jax.config.update("jax_enable_x64", True)
 
-from scuds2 import StreamRidge, bin_to_super_particles
+from scuds import StreamRidge, bin_to_super_particles
 
 
 def _ridge_data(n=9000, seed=0):

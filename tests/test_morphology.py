@@ -21,8 +21,8 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 _ROOT = os.path.dirname(_HERE)
 sys.path.insert(0, os.path.join(_ROOT, "src"))
 
-from scuds2 import StreamRidge, mu_sigma_box  # noqa: E402
-from scuds2.morphology import _orth_asymmetry, gen_test_set  # noqa: E402
+from scuds import StreamRidge, mu_sigma_box  # noqa: E402
+from scuds.morphology import _orth_asymmetry, gen_test_set  # noqa: E402
 
 
 def _mu_numpy(data, center, axis, box_perp, box_para, nterms=5):

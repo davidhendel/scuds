@@ -1,4 +1,4 @@
-"""Clean summary figures of the scuds2 performance/scaling findings.
+"""Clean summary figures of the scuds performance/scaling findings.
 
 Renders the *measured* numbers from the labs (kde_kernel_lab, spatial_kde_lab,
 mu_grid_test, the end-to-end fits, the helit benchmark) into a durable set of plots —
@@ -88,16 +88,16 @@ def performance_findings():
     a.set_title("Spatial gather LOSES on GPU (5.6× at f_h=5)")
     a.legend()
 
-    # 6. helit (CPU) vs scuds2 (GPU) head-to-head @ 100k x 2000
+    # 6. helit (CPU) vs scuds (GPU) head-to-head @ 100k x 2000
     a = ax[1, 2]
-    bars = a.bar(["helit\n(CPU, KD-tree)", "scuds2\n(GPU, elementwise)"], [112.0, 2.09],
+    bars = a.bar(["helit\n(CPU, KD-tree)", "scuds\n(GPU, elementwise)"], [112.0, 2.09],
                  color=["#999", "#28a"])
     a.set_yscale("log"); a.set_ylabel("fit (s, log)")
     a.set_title("vs the 2019 helit stack: ~54×\n(N=1e5, M=2e3)")
     for b, t in zip(bars, [112.0, 2.09]):
         a.text(b.get_x() + b.get_width()/2, t, f"{t:g}s", ha="center", va="bottom", fontsize=8)
 
-    fig.suptitle("scuds2 performance & scaling findings", fontsize=14)
+    fig.suptitle("scuds performance & scaling findings", fontsize=14)
     fig.tight_layout(rect=(0, 0, 1, 0.97))
     _save(fig, "findings_performance.png")
 

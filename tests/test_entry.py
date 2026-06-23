@@ -3,7 +3,7 @@ import numpy as np
 import jax
 jax.config.update("jax_enable_x64", True)
 
-from scuds2 import StreamRidge
+from scuds import StreamRidge
 
 
 def _image_with_ridge(ny=60, nx=120):

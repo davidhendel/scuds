@@ -1,6 +1,6 @@
 # Stream/shell asymmetry: choosing μ and knowing its error
 
-How `scuds2` quantifies the across-ridge asymmetry of tidal debris (the
+How `scuds` quantifies the across-ridge asymmetry of tidal debris (the
 shell-vs-stream "morphology" of [Hendel et al. 2019](ads:2019MNRAS.486.3604H),
 arXiv:1811.10613), which metric to carry, and — the part that took the most work —
 how to put a trustworthy error bar on it **without resampling**.
@@ -201,7 +201,7 @@ the **bandwidth (scale)**, not the kernel shape, that sets how the edge is rende
 
 ![KDE density at a shell edge for Gaussian / biweight / tophat at matched smoothing — the 2-D fields and the 1-D edge cuts are nearly indistinguishable.](../scripts/figs/unc_kernel_density.png)
 
-`kernel="biweight"` is a validated option in `scuds2` (the full suite still passes,
+`kernel="biweight"` is a validated option in `scuds` (the full suite still passes,
 the Gaussian path is untouched), but **Gaussian stays the default**.
 
 **The clincher, from helit's own source.** Reading `helit/ms/mean_shift.c`, the SCMS
@@ -275,11 +275,11 @@ $$
 H_{\rm helit} = \mathrm{E}_w\!\big[(x_i-x)(x_i-x)^\top\big] - I = \nabla^2 p / p ,
 $$
 
-whereas scuds2 uses the **log-density** Hessian (Ozertem–Erdogmus, the EuDirSCMS
+whereas scuds uses the **log-density** Hessian (Ozertem–Erdogmus, the EuDirSCMS
 `SCMS_Log_KDE` form), which is the same thing minus the log-correction:
 
 $$
-H_{\rm scuds2} = \nabla^2\log p = \nabla^2 p/p - g\,g^\top .
+H_{\rm scuds} = \nabla^2\log p = \nabla^2 p/p - g\,g^\top .
 $$
 
 So helit is *not* log-density in the Hessian — it drops the $-g\,g^\top$ term.
@@ -320,16 +320,16 @@ tracing-equivalent option only.
 
 ## Where this lives
 
-- [`kde.py`](../src/scuds2/kde.py) — `kde_terms(..., kernel=)`: Gaussian (`f_h`-masked)
+- [`kde.py`](../src/scuds/kde.py) — `kde_terms(..., kernel=)`: Gaussian (`f_h`-masked)
   and compact `biweight` paths.
-- [`morphology.py`](../src/scuds2/morphology.py) — `mu_sigma_box` (jittable μ +
+- [`morphology.py`](../src/scuds/morphology.py) — `mu_sigma_box` (jittable μ +
   closed-form counting σ via masked reductions), `mu_geometry_sensitivities`
   (autodiff $\partial\mu/\partial\theta,\ \partial\mu/\partial n$), and
   `geom_sigma_mu` (the analytic geometry σ: $\sigma_\theta$ from the off-diagonal
   log-Hessian noise over the eigengap, $\sigma_c$ from the 1-D mode SE, combined by
   the delta method). The first two match the numpy reference `get_stats_orth` to
   float precision.
-- [`scms.py`](../src/scuds2/scms.py) — `StreamRidge.fit(morphology=True)` fuses μ
+- [`scms.py`](../src/scuds/scms.py) — `StreamRidge.fit(morphology=True)` fuses μ
   and counting σ into the SCMS GPU pass; add `geometry=True` to also populate
   `sigma_mu_geom` (total $= \mathrm{hypot}(\sigma_{\rm count},\sigma_{\rm geom})$).
   `RidgeResult` gains `mu`, `sigma_mu`, `sigma_mu_geom`. `StreamRidge` also takes
@@ -348,7 +348,7 @@ tracing-equivalent option only.
   $h/R\approx0.06$), central-mask-only filtering, ample data + ~5000 seeds — the
   bandwidth section. (Small $h$ is *not* the fix; that was a noise artifact.)
 - **Kernel shape is not the lever**: helit's `manifold()` is hardwired to Gaussian,
-  and compact-vs-Gaussian is a wash in scuds2; the density field at an edge is
+  and compact-vs-Gaussian is a wash in scuds; the density field at an edge is
   kernel-insensitive at matched bandwidth.
 - **The "everything is symmetric" puzzle** was projection (face-on radial shells) +
   box-starving subsampling, not phase mixing or the metric.

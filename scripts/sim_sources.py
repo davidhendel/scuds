@@ -4,7 +4,7 @@ Two ways to turn a snapshot into across-ridge cross-sections:
 
   radial_cross_sections : 1-D radial profiles across the N(r) caustics (no SCMS,
                           robust; good for the sigma studies).
-  scms_neighborhoods    : run scuds2 StreamRidge on a 2-D projection of a shell,
+  scms_neighborhoods    : run scuds StreamRidge on a 2-D projection of a shell,
                           return per-ridge-point local neighborhoods + geometry
                           (coord, normal angle, eigengap) so a caller can extract
                           the perpendicular cross-section AND perturb the geometry
@@ -94,7 +94,7 @@ def run_scms(sim_path=None, shell_r=None, proj=(0, 2), hemi=+1, dr=45.0,
 
     Defaults are deliberately modest (n_data=3e4) to keep the
     JAX KDE batch ~tens of MB; bump them if you have memory headroom."""
-    from scuds2 import StreamRidge
+    from scuds import StreamRidge
     pos, mass, fname = load_debris(sim_path)
     r = np.linalg.norm(pos, axis=1)
     if shell_r is None:
@@ -124,7 +124,7 @@ def scms_neighborhoods(sim_path=None, n_points=12, nb_radius=30.0,
     ``theta`` matches gen_test_set: arctan2(normal_x, normal_y).
     """
     from scipy.spatial import cKDTree
-    from scuds2.scms import ridge_quality
+    from scuds.scms import ridge_quality
     res, P, shell_r, fname = run_scms(sim_path, **scms_kw)
     coords = np.asarray(res.coords)
     evecs = np.asarray(res.eigvecs)

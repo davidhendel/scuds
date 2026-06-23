@@ -1,4 +1,4 @@
-"""Benchmark scuds2 (JAX) vs the EuDirSCMS numpy reference.
+"""Benchmark scuds (JAX) vs the EuDirSCMS numpy reference.
 
 Same algorithm (we ported SCMS_Log_KDE), so this is an apples-to-apples speed
 test. Fairness controls:
@@ -8,7 +8,7 @@ test. Fairness controls:
   * JAX timed warm (second call) with compile reported separately; GPU work is
     block_until_ready'd so we time real compute.
 
-Precision note: the reference is numpy float64 (CPU); scuds2 is timed in float32
+Precision note: the reference is numpy float64 (CPU); scuds is timed in float32
 (the practical GPU mode) AND float64. The f32 numbers are what you'd deploy;
 the f64 numbers are the precision-matched comparison.
 
@@ -79,9 +79,9 @@ def time_reference(data, seeds, k):
     return time.perf_counter() - t0
 
 
-def time_scuds2(data, seeds, k, dtype):
+def time_scuds(data, seeds, k, dtype):
     import jax.numpy as jnp
-    from scuds2 import StreamRidge
+    from scuds import StreamRidge
 
     d = np.asarray(data, dtype)
     s = np.asarray(seeds, dtype)
@@ -106,17 +106,17 @@ def main():
     if not HAVE_REF:
         print("[note] EuDirSCMS reference not found (set EUDIRSCMS_PATH or place "
               "it at ~/hobby/refs/EuDirSCMS);\n"
-              "       timing scuds2 only, ref column shown as nan.\n")
+              "       timing scuds only, ref column shown as nan.\n")
     # x64 must be set before any tracing; do f64 pass first, then f32 in subprocess?
-    # Simpler: time numpy + scuds2-f32 here (x64 off). f64 is run via env flag.
+    # Simpler: time numpy + scuds-f32 here (x64 off). f64 is run via env flag.
     f64 = os.environ.get("SCUDS2_BENCH_F64") == "1"
     if f64:
         jax.config.update("jax_enable_x64", True)
         dtype = np.float64
-        label = "scuds2 f64 (GPU)"
+        label = "scuds f64 (GPU)"
     else:
         dtype = np.float32
-        label = "scuds2 f32 (GPU)"
+        label = "scuds f32 (GPU)"
 
     hdr = f"{'N':>8} {'numpy ref (s)':>14} {label+' (s)':>20} {'speedup':>9} {'jit (s)':>9}"
     print(hdr); print("-" * len(hdr))
@@ -125,7 +125,7 @@ def main():
         data = make_data(n)
         seeds = data[rng.choice(n, size=M_SEEDS, replace=False)].copy()
         t_ref = time_reference(data, seeds, K_ITERS) if HAVE_REF else float("nan")
-        t_jax, t_compile = time_scuds2(data, seeds, K_ITERS, dtype)
+        t_jax, t_compile = time_scuds(data, seeds, K_ITERS, dtype)
         print(f"{n:>8} {t_ref:>14.3f} {t_jax:>20.4f} {t_ref/t_jax:>8.1f}x {t_compile:>9.2f}")
 
 

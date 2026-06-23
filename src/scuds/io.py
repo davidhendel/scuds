@@ -1,7 +1,7 @@
 """scfgpu interop: the one scfgpu-aware adapter (PLAN.md §1).
 
 Knows the scfgpu snapshot NPZ schema and nothing else. Keeping it isolated here
-is what lets the rest of scuds2 stay a standalone array-in library.
+is what lets the rest of scuds stay a standalone array-in library.
 
 NPZ schema (scfgpu snaps):
     pos (N,3) f32, vel (N,3), mass (N,) f32, pot/pot_scf/pot_ext (N,),

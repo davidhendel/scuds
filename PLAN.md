@@ -5,7 +5,7 @@ analysis of the three reference implementations (Eu/DirSCMS, dredge,
 scuds). This document is the forward plan: how SCUDS2 gets built, in what
 order, and what the architectural commitments are.
 
-**Documentation map**: [methods_comparison.md](docs/methods_comparison.md) (scuds2 vs
+**Documentation map**: [methods_comparison.md](docs/methods_comparison.md) (scuds vs
 the four references — log-density, the `g gᵀ` Hessian, super-particles/image), 
 [exploration_log.md](docs/exploration_log.md) (everything we tried + verdicts),
 [figures.md](docs/figures.md) (figure index), [asymmetry_morphology.md](docs/asymmetry_morphology.md)
@@ -26,7 +26,7 @@ SCUDS2 is a **standalone JAX library**. It has no Python dependency on
 scfgpu. Its public API takes plain arrays:
 
 ```python
-from scuds2 import StreamRidge
+from scuds import StreamRidge
 
 sr = StreamRidge(pos=arr_xy, mass=mass)        # arr_xy: (N, 2), mass: (N,)
 sr.fit(seeds=...)
@@ -37,7 +37,7 @@ The only scfgpu-aware code is a single adapter (~10 lines, knows the NPZ
 schema):
 
 ```python
-from scuds2.io import from_scfgpu_snap
+from scuds.io import from_scfgpu_snap
 sr = from_scfgpu_snap(snap_path)
 ```
 
@@ -57,7 +57,7 @@ needs to accept inputs scfgpu doesn't produce.
 
 ### Tradeoff
 
-The NPZ schema lives in two places (scfgpu writes it, scuds2 reads it).
+The NPZ schema lives in two places (scfgpu writes it, scuds reads it).
 A schema change is a ~10-line edit in two repos. Cheap, and explicit;
 better than implicit coupling.
 
@@ -166,7 +166,7 @@ technically covers a sibling algorithm.
 ### 3.2 Module layout
 
 ```
-scuds2/src/scuds2/
+scuds/src/scuds/
 ├── __init__.py            # re-exports StreamRidge, from_scfgpu_snap
 ├── scms.py                # StreamRidge class, fit() loop
 ├── kde.py                 # KDE interface + PointKDE
@@ -174,7 +174,7 @@ scuds2/src/scuds2/
 ├── bandwidth.py           # Silverman + manual override
 ├── morphology.py          # gen_test_set, get_stats_orth (from mspy.py)
 └── io.py                  # from_scfgpu_snap
-scuds2/tests/
+scuds/tests/
 ├── test_parity.py         # vs. EuDirSCMS reference
 └── test_snaps.py          # end-to-end on real scfgpu snaps
 ```
@@ -263,7 +263,7 @@ data point with weight = pixel intensity and position = pixel center.
 Then run the standard point-based SCMS. CRISPy does this in
 `image_ridge_find.image2data` and it works in production on
 astronomy-resolution images.
-- API: a new function `scuds2.io.from_image(image, thres=...)` that
+- API: a new function `scuds.io.from_image(image, thres=...)` that
   returns arrays consumable by `StreamRidge`. No new KDE backend needed.
 
 **v2.1 optimization, only if N pixels >> 1M**: replace the point-based
@@ -485,7 +485,7 @@ iteration `O(M·ρ·D)` instead of `O(M·N·D)`. For a stream of length `L`, wid
   e2e at `N=5e4, M=1.5e3` runs in ~12 s, so this is for `N→1e6` or large seed
   sweeps. CRISPy's `f_h` filter is the correctness reference for the cutoff.
 
-**Complementary M-pruning (smaller win):** scuds2 vmaps *all* seeds every
+**Complementary M-pruning (smaller win):** scuds vmaps *all* seeds every
 iteration and freezes converged ones (static shapes), wasting compute on the
 tail; CRISPy iterates only unconverged walkers (`itermask`). A periodic
 *recompaction* — every `K` iters, gather the still-unconverged seeds into a
@@ -609,15 +609,15 @@ IDs verified inline by search where shown.
 ### Cloned and analyzed (see COMPARISON.md)
 - **EuDirSCMS** — Zhang & Chen 2021,
   [arXiv:2104.14977](https://arxiv.org/abs/2104.14977). The port target.
-  `scuds2/EuDirSCMS/`.
+  `scuds/EuDirSCMS/`.
 - **DREDGE** — Moews et al. 2-D geospatial only.
   [github.com/moews/dredge](https://github.com/moews/dredge).
-  `scuds2/dredge/`.
+  `scuds/dredge/`.
 - **scuds / helit** — Tom Haines' C extension. Legacy; to retire.
-  `scuds2/scuds/`.
+  `scuds/scuds/`.
 - **CRISPy** —
   [github.com/mcyc/crispy](https://github.com/mcyc/crispy).
-  `scuds2/crispy/`. Cloned 2026-05-16, ~3,200 LOC, active. Source of
+  `scuds/crispy/`. Cloned 2026-05-16, ~3,200 LOC, active. Source of
   the production-validated defaults adopted into §2.1 / §3.3 / §4.3 /
   §4.5 (f_h=5 mask, converge_frac=99, scale-invariant error,
   local_density output, pixel-as-weighted-point image adapter,
@@ -712,7 +712,7 @@ IDs verified inline by search where shown.
   benchmarked at ~35× (f64) / ~350× (f32) over the single-core EuDirSCMS
   reference. Added §4.9 (spatial-binning local KDE) as the deferred large-N
   optimization, and COMPARISON.md §3.1 (parallelization & big-O of all four
-  impls; EuDirSCMS measured single-core, CRISPy joblib multi-core, scuds2 GPU).
+  impls; EuDirSCMS measured single-core, CRISPy joblib multi-core, scuds GPU).
 - 2026-05-27: Reviewed `../Papers/thesis_extensions.md` against the Phase-2
   list. Added §4.10 (ridge-direction coherence & crossing handling, with the
   Qiao & Polonik completeness caveat), §4.11 (orthogonal-series classifier +
@@ -726,7 +726,7 @@ IDs verified inline by search where shown.
 
 ## 7. Open questions
 
-- **Own repo or subdirectory?** Recommend: keep as `scuds2/src/scuds2/`
+- **Own repo or subdirectory?** Recommend: keep as `scuds/src/scuds/`
   next to the reference implementations until Phase 1 passes parity
   tests; promote to its own git repo afterwards.
 - **Mode dedup**: hard distance cut (EuDirSCMS) or density-aware

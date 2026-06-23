@@ -1,5 +1,5 @@
 """Backwards-compat shim: the legacy ``mspy.gen_ms.do_meanshift`` surface on top
-of the JAX :class:`~scuds2.scms.StreamRidge`.
+of the JAX :class:`~scuds.scms.StreamRidge`.
 
 The 2019 SCUDS paper (Hendel et al. 2019, MNRAS 486, 3604) drove its ridge
 finder through ``gen_ms.do_meanshift`` and read the ridge off attributes named
@@ -9,12 +9,12 @@ NumPy/helit stack is preserved at tag ``v2019-paper`` and branch ``legacy``;
 this shim reproduces that calling surface so old analysis scripts keep working
 against the new core.
 
-scuds2 eigenpairs are ascending, so index 0 is the most-negative log-Hessian
+scuds eigenpairs are ascending, so index 0 is the most-negative log-Hessian
 eigenvalue — the ridge-*normal* direction. (This matches ``morphology.py`` using
 ``eigvecs[:, :, 0]`` as the normal axis, which in turn matches mspy's
 ``arctan2(seigvec[0], seigvec[1])``.) That fixes the mapping:
 
-    legacy        scuds2
+    legacy        scuds
     rpx, rpy   -> coords[:, 0], coords[:, 1]
     seigval    -> eigvals[:, 0]      (normal curvature)
     leigval    -> eigvals[:, 1]      (tangential)
@@ -33,11 +33,11 @@ from .scms import RidgeResult, StreamRidge
 
 @dataclass
 class LegacyRidge:
-    """``mspy.gen_ms``-style view of a :class:`~scuds2.scms.RidgeResult`.
+    """``mspy.gen_ms``-style view of a :class:`~scuds.scms.RidgeResult`.
 
     Attribute names and layout match the legacy SCUDS ridge object so 2019-era
     analysis code (e.g. ``get_stats_orth``) can read it unchanged. ``.result``
-    is the full scuds2 ``RidgeResult`` for new code; ``.modepoints`` holds the
+    is the full scuds ``RidgeResult`` for new code; ``.modepoints`` holds the
     KDE modes when ``do_meanshift(..., do_modes=True)``, else ``None``.
     """
 
@@ -87,7 +87,7 @@ def do_meanshift(x, y, scale=0.5, n_points=100, mass=None, bound_only=False,
     do_modes: also return the KDE modes via a second ``d=0`` SCMS pass
         (``LegacyRidge.modepoints``).
     h, f_h, d: forwarded to ``StreamRidge`` (``h`` overrides ``scale``).
-    kernel, spatial: legacy helit knobs; accepted and ignored (scuds2 is a
+    kernel, spatial: legacy helit knobs; accepted and ignored (scuds is a
         Gaussian KDE with an ``f_h`` distance mask).
     **fit_kw: forwarded to ``StreamRidge.fit`` (e.g. ``tol``, ``max_iter``).
 

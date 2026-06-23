@@ -1,4 +1,4 @@
-"""Parity test: scuds2 JAX SCMS vs the EuDirSCMS numpy reference.
+"""Parity test: scuds JAX SCMS vs the EuDirSCMS numpy reference.
 
 THE ACCEPTANCE GATE for Phase 1. Both run on the same synthetic data with the
 same fixed bandwidth and the f_h mask disabled (f_h=inf), so they should reach
@@ -55,7 +55,7 @@ if _REF_DIR is not None:
 else:
     SCMS_fun = None
 
-from scuds2 import StreamRidge  # noqa: E402
+from scuds import StreamRidge  # noqa: E402
 
 needs_ref = pytest.mark.skipif(
     SCMS_fun is None,
@@ -87,7 +87,7 @@ def run_parity(seed=0, n=300, n_seeds=40, h=0.3, weighted=False):
     )
     ref_final = np.asarray(ref_path[:, :, -1])
 
-    # scuds2: mask disabled (f_h=inf) for an exact match; tight tol.
+    # scuds: mask disabled (f_h=inf) for an exact match; tight tol.
     mass = wt if wt is not None else None
     sr = StreamRidge(pos=data, mass=mass, h=h, f_h=np.inf, d=1)
     res = sr.fit(seeds=seeds, tol=1e-9, max_iter=3000, converge_frac=100.0)

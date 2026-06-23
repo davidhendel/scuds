@@ -17,8 +17,8 @@ from scipy.spatial import cKDTree
 sys.path.insert(0, "scripts"); sys.path.insert(0, "src")
 import sim_sources as S
 import asymmetry_uncertainty as AU
-from scuds2 import StreamRidge
-from scuds2.scms import ridge_quality
+from scuds import StreamRidge
+from scuds.scms import ridge_quality
 
 
 def mu_weighted(pts, w, c, normal, bp, bpa, m=5):

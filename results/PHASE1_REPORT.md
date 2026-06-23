@@ -1,4 +1,4 @@
-# scuds2 Phase-1 report
+# scuds Phase-1 report
 
 Phase-1 parity sprint (PLAN.md §3.3) — complete. A standalone JAX SCMS ridge
 finder that reproduces the EuDirSCMS reference and runs at scale on real scfgpu
@@ -6,7 +6,7 @@ snapshots, with no C dependency.
 
 ## What was built
 
-Package `src/scuds2/` (~all of Phase 1, well under the mspy.py line count):
+Package `src/scuds/` (~all of Phase 1, well under the mspy.py line count):
 
 | module          | contents                                                        |
 |-----------------|-----------------------------------------------------------------|
@@ -57,7 +57,7 @@ seeds / bandwidth, `f_h=inf` (exact), a fixed K=20 iterations with early-stop
 disabled (equal work per run), M=150 seeds. JAX timed warm (min of 3); compile
 reported separately. Device: `cuda:0`.
 
-| N      | numpy ref (s) | scuds2 f32 (s) | speedup | scuds2 f64 (s) | speedup |
+| N      | numpy ref (s) | scuds f32 (s) | speedup | scuds f64 (s) | speedup |
 |--------|---------------|----------------|---------|----------------|---------|
 | 1,000  | 0.75          | 0.015          | 49×     | 0.027          | 28×     |
 | 5,000  | 2.64          | 0.054          | 49×     | 0.077          | 34×     |
@@ -102,7 +102,7 @@ aren't apples-to-apples, so they're omitted.
 ## How to run
 
 ```
-cd /home/david/hobby/scuds2
+cd /home/david/hobby/scuds
 python3 tests/test_parity.py     # PARITY OK
 python3 tests/test_snaps.py      # E2E OK
 python3 scripts/make_plots.py    # -> results/*.png

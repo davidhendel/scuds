@@ -28,7 +28,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 sys.path.insert(0, os.path.dirname(__file__))
 
 import sim_sources as S                                    # noqa: E402
-from scuds2.kde import _kde_terms_gaussian as kde_einsum   # current einsum form  # noqa: E402
+from scuds.kde import _kde_terms_gaussian as kde_einsum   # current einsum form  # noqa: E402
 
 
 def kde_ew(x, data, w, h, f_h):

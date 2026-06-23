@@ -9,7 +9,7 @@ Two questions the bake-off left open:
 2. Geometry error -- the ridge sits at an uncertain position and its box is at an
    uncertain *angle* (the eigenvector, sharpness set by the Hessian eigengap).
    Propagate both into each metric and compare that "geometry" sigma to the
-   "counting" sigma  (fig: unc_geometry.png).  This uses *real* scuds2 SCMS ridge
+   "counting" sigma  (fig: unc_geometry.png).  This uses *real* scuds SCMS ridge
    points + neighborhoods, so it needs an actual SCF snapshot.
 
 Swap the sim with  --sim /path/to/snaps  (or the SCUDS_SIM env var).
@@ -31,7 +31,7 @@ import matplotlib.pyplot as plt
 
 import asymmetry_metrics as M
 import sim_sources as S
-from scuds2.morphology import mu_geometry_sensitivities, mu_sigma_box, _mu_smooth
+from scuds.morphology import mu_geometry_sensitivities, mu_sigma_box, _mu_smooth
 
 OUT = "/home/david/hobby/scuds/scripts/figs"
 RNG = np.random.default_rng(11)
@@ -47,7 +47,7 @@ def center_on_ridge(samples):
 
 
 # --------------------------------------------------------------------------
-# geometry: log-density Hessian normal angle (numpy; matches scuds2 kde_terms)
+# geometry: log-density Hessian normal angle (numpy; matches scuds kde_terms)
 # --------------------------------------------------------------------------
 def log_hess_normal_angle(x, pts, h):
     diff = np.asarray(pts) - np.asarray(x)            # xi - x
@@ -381,7 +381,7 @@ def _mu_terms_np(perp, box_perp, m=5):
 
 def fig_mu_decomp(sim, h=5.0, box_perp=24.0, box_para=12.0, m=5,
                   shell_r=194.0, target=(-34.0, 150.0)):
-    from scuds2.scms import ridge_quality
+    from scuds.scms import ridge_quality
     from scipy.spatial import cKDTree
     res, P, shell_r, fname = S.run_scms(sim, shell_r=shell_r, proj=(0, 2),
                                         dr=30.0, h=h, n_seeds=2500)
@@ -464,7 +464,7 @@ def fig_projections(sim, h=15.0):
     """Debris in all three Cartesian projections + N(r), with the current (x,z)
     SCMS ridge overlaid — to choose a projection/region that actually shows a
     shell edge."""
-    from scuds2.scms import ridge_quality
+    from scuds.scms import ridge_quality
     pos, mass, fname = S.load_debris(sim)
     r3 = np.linalg.norm(pos, axis=1)
     rs, _, _ = S.find_caustics(r3)
@@ -507,7 +507,7 @@ def fig_box_view(sim, h=5.0, box_perp=24.0, box_para=12.0, shell_r=150.0,
     """Show the data, the ridge arc, and the box at a ridge point, next to the
     across-ridge cross-section + orthogonal-series decomposition. If ``target``
     is None, pick the *most asymmetric* (highest-μ) ridge point on the shell."""
-    from scuds2.scms import ridge_quality
+    from scuds.scms import ridge_quality
     res, P, sr, fname = S.run_scms(sim, shell_r=shell_r, proj=(0, 2), dr=30.0,
                                    h=h, n_seeds=2500)
     coords = np.asarray(res.coords); q = ridge_quality(res)
@@ -666,7 +666,7 @@ def _box_decomp_fig(P, coords_good, c, theta, box_perp, box_para, m, suptitle, o
 def fig_bandwidth(sim, shell_r=194.0, proj=(0, 2), dr=30.0, hs=(3.0, 5.0, 8.0, 15.0)):
     """Where does the SCMS ridge land vs the caustic edge, as a function of
     bandwidth h, on one shell? Pick the h that hugs the edge without going noisy."""
-    from scuds2.scms import ridge_quality
+    from scuds.scms import ridge_quality
     la, lb = "xyz"[proj[0]], "xyz"[proj[1]]
     fig, ax = plt.subplots(2, 2, figsize=(13, 12))
     for hv, a in zip(hs, ax.ravel()):
@@ -721,8 +721,8 @@ def fig_ridge_map(sim=None, proj=(0, 1), h=11.0, box_perp_h=4.0, box_para_h=2.0,
     on the projected debris (no radial slab, density-cut seeds), colour the ridge
     points by quality, asymmetry μ, and significance μ/σ(μ), then drill into the
     most-significant point with the box + decomposition."""
-    from scuds2 import StreamRidge
-    from scuds2.scms import ridge_quality
+    from scuds import StreamRidge
+    from scuds.scms import ridge_quality
     from scipy.spatial import cKDTree
     snap = sim or SNAP121
     pos, mass, fname = S.load_debris(snap)
@@ -805,8 +805,8 @@ def fig_h_sweep(sim=None, proj=(0, 1), hs=(2.0, 3.0, 4.0, 6.0), m=5, n_scms=5000
     """Small-bandwidth sweep on the planar sim: does sharpening h (toward the 2019
     effective resolution) trace the shells better / raise μ? Ridge points colored
     by μ, box tied to h (6h×3h)."""
-    from scuds2 import StreamRidge
-    from scuds2.scms import ridge_quality
+    from scuds import StreamRidge
+    from scuds.scms import ridge_quality
     from scipy.spatial import cKDTree
     snap = sim or SNAP121
     pos, mass, fname = S.load_debris(snap)
@@ -866,8 +866,8 @@ def fig_h19_faithful(sim=None, proj=(0, 1), n_scms=100000, n_seeds=5000,
       C  h=h_match, hard filter (q>0.5 & density>30th pct) -> filtering eats coverage
     μ is measured on the FULL particle data in each box (cKDTree), as in H19.
     """
-    from scuds2 import StreamRidge
-    from scuds2.scms import ridge_quality
+    from scuds import StreamRidge
+    from scuds.scms import ridge_quality
     from scipy.spatial import cKDTree
     snap = sim or SNAP121
     pos, mass, fname = S.load_debris(snap)
@@ -948,8 +948,8 @@ def fig_kernel_density(sim=None, proj=(0, 1), sigma=6.0, box_perp=60.0, box_para
     """Render the KDE *density field* at a real shell edge with Gaussian, compact
     biweight, and tophat kernels at MATCHED smoothing (same std): h_g=σ,
     h_biweight=√7 σ, h_tophat=√3 σ. Top: 2-D maps; bottom: 1-D cut across the edge."""
-    from scuds2 import StreamRidge
-    from scuds2.scms import ridge_quality
+    from scuds import StreamRidge
+    from scuds.scms import ridge_quality
     from scipy.spatial import cKDTree
     import matplotlib.gridspec as gridspec
     snap = sim or SNAP121
@@ -1028,8 +1028,8 @@ def fig_hessian_compare(sim=None, proj=(0, 1), h=4.0, m=5, box_perp=24.0, box_pa
     """SCMS subspace from the analytic log-density Hessian vs helit's covariance
     Hessian (drops the -g g^T term). Same data/seeds/box; does the covariance
     form trace edges tighter (higher μ)?"""
-    from scuds2 import StreamRidge
-    from scuds2.scms import ridge_quality
+    from scuds import StreamRidge
+    from scuds.scms import ridge_quality
     from scipy.spatial import cKDTree
     snap = sim or SNAP121
     pos, mass, fname = S.load_debris(snap)
@@ -1084,8 +1084,8 @@ def fig_kernel_compare(sim=None, proj=(0, 1), m=5, box_perp=50.0, box_para=25.0,
                        configs=(("gaussian", 10.0), ("biweight", 25.0))):
     """Gaussian vs compact-biweight kernel on the same data, same (physical) box:
     does compact support snap the ridge onto the shell edge (higher μ)?"""
-    from scuds2 import StreamRidge
-    from scuds2.scms import ridge_quality
+    from scuds import StreamRidge
+    from scuds.scms import ridge_quality
     from scipy.spatial import cKDTree
     snap = sim or SNAP121
     pos, mass, fname = S.load_debris(snap)

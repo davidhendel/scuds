@@ -1,4 +1,4 @@
-"""End-to-end test: run scuds2 SCMS on a real scfgpu snapshot at scale.
+"""End-to-end test: run scuds SCMS on a real scfgpu snapshot at scale.
 
 Exercises the full path — adapter -> bandwidth -> chunked GPU fit -> output —
 on the unbound tidal debris (the actual stream) of a late snapshot, where the
@@ -25,8 +25,8 @@ _ROOT = os.path.dirname(_HERE)
 sys.path.insert(0, os.path.join(_ROOT, "src"))
 
 import jax.numpy as jnp  # noqa: E402
-from scuds2 import StreamRidge  # noqa: E402
-from scuds2.kde import kde_terms  # noqa: E402
+from scuds import StreamRidge  # noqa: E402
+from scuds.kde import kde_terms  # noqa: E402
 
 SNAP_GLOB = "/home/david/hobby/scfgpu/runs/run_20260507_145549/snaps/snap_0012000.npz"
 

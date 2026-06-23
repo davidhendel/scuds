@@ -28,9 +28,9 @@ sys.path.insert(0, os.path.dirname(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
 import sim_sources as S                                       # noqa: E402
-from scuds2 import StreamRidge                                # noqa: E402
-from scuds2.kde import kde_terms                              # noqa: E402
-from scuds2.scms import _seed_diagnostics, _seed_step         # noqa: E402
+from scuds import StreamRidge                                # noqa: E402
+from scuds.kde import kde_terms                              # noqa: E402
+from scuds.scms import _seed_diagnostics, _seed_step         # noqa: E402
 
 
 def _block(x):
@@ -131,7 +131,7 @@ def main():
     print(f"     eigh+project rest : {(t_step-t_kde)*1e3:7.2f}ms   ({100*(t_step-t_kde)/max(t_step,1e-9):.0f}% of a step)")
     print(f"  diagnostics pass     : {t_diag*1e3:7.2f}ms   (full KDE+eigh again at converged pts)")
     if args.morphology:
-        from scuds2.morphology import mu_sigma_box
+        from scuds.morphology import mu_sigma_box
         normals = jnp.asarray(np.asarray(res.eigvecs)[:, :, 0])
         bp, bpa = 4.0 * args.h, 2.0 * args.h
         morph_fn = jax.jit(jax.vmap(lambda x, ax: mu_sigma_box(x, ax, data, bp, bpa, 5)))

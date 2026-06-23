@@ -1,4 +1,4 @@
-# scuds2 Phase-1 build status
+# scuds Phase-1 build status
 
 **LOOP ENDED 2026-05-19 — ALL DONE CRITERIA MET.** Phase-1 complete: all 11
 tasks done, parity PARITY OK (~1e-11), plots in results/, results/PHASE1_REPORT.md
@@ -12,9 +12,9 @@ validate. **Do NOT start Phase-2 extensions** (user chose Phase-1-only;
 parity-first preference). Stop the loop when §"Done criteria" is met.
 
 ## Layout
-- `src/scuds2/` — package (bandwidth, kde, seeding, scms, + io/morphology TODO)
+- `src/scuds/` — package (bandwidth, kde, seeding, scms, + io/morphology TODO)
 - `tests/` — test_parity.py (gate, passing), test_snaps.py (TODO)
-- Run tests with: `cd /home/david/hobby/scuds2 && python3 tests/<file>`
+- Run tests with: `cd /home/david/hobby/scuds && python3 tests/<file>`
   (tests insert `src/` and the reference path onto sys.path themselves)
 
 ## Task status (mirror of harness TaskList)

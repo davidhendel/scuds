@@ -1,6 +1,6 @@
 """Generate visual comparison plots into results/.
 
-- parity_overlay.png : synthetic data + EuDirSCMS reference ridge vs scuds2 JAX
+- parity_overlay.png : synthetic data + EuDirSCMS reference ridge vs scuds JAX
   ridge (they should coincide; max|Δ| in the title).
 - e2e_ridge.png      : real scfgpu snapshot (subsampled, grey) + recovered ridge
   colored by log-density and by terminal convergence error.
@@ -36,10 +36,10 @@ def plot_parity():
     ax.scatter(data[:, 0], data[:, 1], s=6, c="0.7", alpha=0.5, label="data", edgecolor="none")
     ax.scatter(ref[:, 0], ref[:, 1], s=70, facecolors="none", edgecolors="C3",
                linewidths=1.6, label="EuDirSCMS reference")
-    ax.scatter(jx[:, 0], jx[:, 1], s=12, c="C0", label="scuds2 (JAX)")
+    ax.scatter(jx[:, 0], jx[:, 1], s=12, c="C0", label="scuds (JAX)")
     ax.set_aspect("equal")
     ax.legend(loc="upper right", fontsize=9)
-    ax.set_title(f"Parity: reference vs scuds2 ridge   (max|Δ| = {diff.max():.2e})")
+    ax.set_title(f"Parity: reference vs scuds ridge   (max|Δ| = {diff.max():.2e})")
     ax.set_xlabel("x"); ax.set_ylabel("y")
     out = os.path.join(RESULTS, "parity_overlay.png")
     fig.tight_layout(); fig.savefig(out, dpi=130); plt.close(fig)
@@ -68,7 +68,7 @@ def plot_e2e():
         sc = ax.scatter(c[:, 0], c[:, 1], s=8, c=val, cmap=cmap)
         fig.colorbar(sc, ax=ax, label=label, shrink=0.8)
         ax.set_aspect("equal"); ax.set_xlabel("x"); ax.set_ylabel("y")
-    axes[0].set_title(f"scuds2 ridge on real snap  (N={info['n_data']}, "
+    axes[0].set_title(f"scuds ridge on real snap  (N={info['n_data']}, "
                       f"conv={info['conv_frac']:.2f}, h={info['h']:.1f})")
     axes[1].set_title("convergence error per ridge point")
     out = os.path.join(RESULTS, "e2e_ridge.png")

@@ -1,6 +1,6 @@
 # Exploration log
 
-What we tried building scuds2, what we learned, and where each result lives. The work
+What we tried building scuds, what we learned, and where each result lives. The work
 fell into two arcs: **(A) the μ morphology metric + its uncertainty**, and **(B) the
 performance/scaling push** that took a full-million-particle ridge fit from infeasible to
 ~1.5 s. The deep write-ups are in [asymmetry_morphology.md](asymmetry_morphology.md),
@@ -64,7 +64,7 @@ ample data + ~5000 seeds.
 | 5 | **Spatial gather (KD-tree-style)** | **LOSES on GPU — 5.6× slower** at production `f_h`: scattered reads + a per-iteration neighbour query cost more than the ~5× FLOPs saved. Don't pursue on GPU. | `spatial_kde_lab.py` |
 | 6 | **Super-particle grid (bin → dense)** | **WINS — ~8× per-step, ~95× end-to-end** at N=10⁶; occupied cells saturate, so grid time is ~constant in N; ridge normal preserved to <0.1°. Folded into `grid.py` + `StreamRidge(grid_cell)`. | `spatial_kde_lab.py --scan/--scan-cell`, PLAN §4.9 |
 | 7 | **Measure μ on the grid?** | **No** — μ is an unweighted count statistic: naive grid-μ is broken (corr 0.035 vs full), mass-weighted is a noisy proxy (corr 0.82). Measure μ on **full data** (the hybrid). | `mu_grid_test.py` |
-| 8 | **Benchmark legacy helit** | Rebuilt the C ext (numpy-2 `elsize` patch + the py3 `ms_c.c`); **112 s @ 100k×2000 on CPU vs 2.1 s scuds2 on GPU = ~54×**. helit's KD-tree is a fine *CPU* algorithm with no GPU path. | rebuilt `~/hobby/helit/ms` |
+| 8 | **Benchmark legacy helit** | Rebuilt the C ext (numpy-2 `elsize` patch + the py3 `ms_c.c`); **112 s @ 100k×2000 on CPU vs 2.1 s scuds on GPU = ~54×**. helit's KD-tree is a fine *CPU* algorithm with no GPU path. | rebuilt `~/hobby/helit/ms` |
 | 9 | **Remove `seed_batch`** | It existed only to bound the einsum's `(M,N,D)` OOM; the elementwise kernel + grid made memory flat → removed everywhere. | this refactor |
 
 ### The performance arc, in one line
@@ -106,5 +106,5 @@ The hybrid as the default model:
 | `kde_kernel_lab.py` | Elementwise vs einsum KDE: parity + time + peak memory |
 | `spatial_kde_lab.py` | Dense vs gather vs gridded super-particles; `--scan` (N) / `--scan-cell` |
 | `mu_grid_test.py` | μ on full data vs gridded super-particles |
-| `benchmark.py` | scuds2 (JAX) vs EuDirSCMS (NumPy) apples-to-apples |
+| `benchmark.py` | scuds (JAX) vs EuDirSCMS (NumPy) apples-to-apples |
 | `asymmetry_*.py` | The μ metric, σ studies, and the shell-detection figures |

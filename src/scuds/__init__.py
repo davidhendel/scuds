@@ -1,4 +1,4 @@
-"""scuds2 — standalone JAX SCMS (subspace-constrained mean shift) ridge finder.
+"""scuds — standalone JAX SCMS (subspace-constrained mean shift) ridge finder.
 
 Phase-1 public surface. See PLAN.md for the build plan and COMPARISON.md for the
 static analysis of the reference implementations this was ported from.
